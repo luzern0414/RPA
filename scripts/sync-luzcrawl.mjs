@@ -1,0 +1,34 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+const root=path.resolve(import.meta.dirname,'..');
+const config=JSON.parse(await fs.readFile(path.join(root,'config/config.json'),'utf8'));
+const source=config.luzCrawlRoot;
+const modules={'lib/extract-page.mjs':['extractPage','scrollPage','expandPage'],'lib/browser-operations.mjs':['domOperation']};
+await fs.mkdir(path.join(root,'vendor'),{recursive:true});
+let text='// Generated from the user-selected Luz-Crawl installation. See luz-crawl-source.json and LUZ-CRAWL-LICENSE.\n';
+const files={};
+for(const [file,names] of Object.entries(modules)){
+ const module=await import(pathToFileURL(path.join(source,file)));
+ files[file]=createHash('sha256').update(await fs.readFile(path.join(source,file))).digest('hex');
+ for(const name of names) text+=`export ${module[name].toString()}\n\n`;
+}
+await fs.writeFile(path.join(root,'vendor/luz-crawl-functions.mjs'),text);
+await fs.copyFile(path.join(source,'LICENSE'),path.join(root,'vendor/LUZ-CRAWL-LICENSE'));
+await fs.writeFile(path.join(root,'vendor/luz-crawl-source.json'),JSON.stringify({source,version:JSON.parse(await fs.readFile(path.join(source,'package.json'),'utf8')).version,files,generatedSha256:createHash('sha256').update(text).digest('hex')},null,2));
+console.log('Luz-Crawl extraction and observed-element functions bundled.');
+const extensionDir=path.join(root,'integrations','luzcrawl-extension');
+const upstream=path.join(source,'browser-extension');
+const manifest=JSON.parse(await fs.readFile(path.join(upstream,'manifest.json'),'utf8'));
+const embeddedManifest=JSON.parse(await fs.readFile(path.join(extensionDir,'manifest.json'),'utf8'));
+if(manifest.version!==embeddedManifest.version)throw Error('Review the extension adapter before syncing a new upstream version.');
+const {extractPage}=await import(pathToFileURL(path.join(source,'lib/extract-page.mjs')));
+const core='// LuzCrawl '+manifest.version+' isolated document reader. See LICENSE and NOTICE.\nconst luzExtractPage = '+extractPage.toString()+';\n';
+await fs.writeFile(path.join(extensionDir,'core.js'),core);
+await fs.mkdir(path.join(extensionDir,'icons'),{recursive:true});
+for(const icon of Object.values(embeddedManifest.icons))await fs.copyFile(path.join(upstream,icon),path.join(extensionDir,icon));
+await fs.copyFile(path.join(source,'LICENSE'),path.join(extensionDir,'LICENSE'));
+await fs.copyFile(path.join(upstream,'NOTICE'),path.join(extensionDir,'UPSTREAM-NOTICE'));
+await fs.writeFile(path.join(extensionDir,'NOTICE'),'LuzCrawl '+manifest.version+' desktop edition. Original page reader and extension icons from Luz-Crawl. The desktop uses its own isolated content-script transport; the upstream debugger bridge and external daemon are not loaded. See LICENSE and UPSTREAM-NOTICE.\n');
+console.log('Packaged LuzCrawl content script and licensed icons synchronized.');

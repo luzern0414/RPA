@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {runElectronFixture} from './reader-electron.fixture-runner.mjs';
+const results=await runElectronFixture(new URL('./original-navigation.fixture.mjs',import.meta.url));
+console.log(JSON.stringify(results));
+assert.equal(results.ready.imageCompleted,false,'已核实原帖不应等到图片加载完毕');
+assert.equal(results.ready.original,'xhs:abc123abc123abc123abc123');
+assert.equal(results.ready.liveComments,1);assert.equal(results.ready.controlsReady,true);
+assert.equal(results.ready.lateGate,'verification_required');assert.equal(results.ready.afterGateComments,0);
+assert.equal(results.empty.imageCompleted,true,'没有独立正文时仍走普通等待');
+assert.equal(results.empty.original,null);
+assert.equal(results.gate.gate,'verification_required');
+assert.equal(results.gate.original,null);
+assert.equal(results.unsigned.imageCompleted,true);
+assert.equal(results.switched.gate,'profile_changed');assert.equal(results.switched.original,null);
+assert.ok(Object.entries(results).every(([k,r])=>k==='cancel'||r.requestCount===1),'每次只导航一次');
+assert.equal(results.cancel.error,'AbortError');assert.ok(results.cancel.ms<1000);

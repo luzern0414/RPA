@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN" data-ui-surface="web">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Dealer</title>
+  <link rel="icon" type="image/svg+xml" href="brand.svg">
+  <link rel="stylesheet" href="vendor/element-plus.css">
+  <script src="shared/font-platform.js"></script>
+  <link rel="stylesheet" href="shared/typography.css">
+  <link rel="stylesheet" href="shared/published-time.css">
+  <script src="shared/published-time.js"></script>
+  <script type="module" src="shared/record-sort.js"></script>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="acquisition.css"><link rel="stylesheet" href="creator.css"><link rel="stylesheet" href="web.css"><link rel="stylesheet" href="workbench.css">
+  <link rel="stylesheet" href="dealer.css">
+  <link rel="stylesheet" href="journey.css"><link rel="stylesheet" href="automation.css"><link rel="stylesheet" href="cockpit.css">
+  <link rel="stylesheet" href="workspace-table.css">
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body>
+  <div id="app" v-cloak>
+    <a class="skip-link" href="#workspace-main">跳到工作区</a>
+    <dealer-login v-if="auth.ready&&auth.required&&!auth.user" :setup="auth.setup" :allow-managed="true" @signed-in="signedIn"></dealer-login>
+    <div v-if="auth.ready&&(!auth.required||auth.user)" class="app-shell" :class="{'sidebar-collapsed':sidebarCollapsed}">
+      <aside id="dealer-navigation" class="sidebar" aria-label="工作台导航" @keydown.esc="narrowSidebar&&sidebarCollapsed&&toggleSidebar()">
+        <div class="brand"><img src="brand.svg" alt=""><span>Dealer</span><el-button class="sidebar-toggle icon-button" text @click="toggleSidebar" :aria-label="sidebarToggleLabel" :aria-expanded="narrowSidebar?sidebarCollapsed:!sidebarCollapsed"><ui-icon name="panel"></ui-icon></el-button></div>
+        <div class="sidebar-links">
+        <nav class="main-navigation" aria-label="主导航">
+          <button type="button" aria-label="获客工作台" :aria-current="route==='acquisition'?'page':undefined" :class="{selected:route==='acquisition'}" @click="go('acquisition')"><span class="nav-icon nav-acquisition"><ui-icon name="search"></ui-icon></span><span>获客工作台</span></button>
+          <button type="button" aria-label="运营助手" :aria-current="route==='creator'?'page':undefined" :class="{selected:route==='creator'}" @click="go('creator')"><span class="nav-icon nav-creator"><ui-icon name="notebook"></ui-icon></span><span>运营助手</span></button>
+          <button type="button" aria-label="内置浏览器" :aria-current="browserRoute?'page':undefined" :class="{selected:browserRoute}" @click="go('browser')"><span class="nav-icon nav-browser"><ui-icon name="browser"></ui-icon></span><span>内置浏览器</span></button>
+          <button type="button" aria-label="账号数据中心" :aria-current="route==='account-center'?'page':undefined" :class="{selected:route==='account-center'}" @click="go('account-center')"><span class="nav-icon"><ui-icon name="users"></ui-icon></span><span>账号数据中心</span></button>
+          <button type="button" aria-label="资源库" :aria-current="route==='resources'?'page':undefined" :class="{selected:route==='resources'}" @click="go('resources')"><span class="nav-icon nav-creator"><ui-icon name="library"></ui-icon></span><span>资源库</span></button>
+        </nav>
+        <div class="sidebar-bottom account-dock">
+          <button class="dock-action" :class="{selected:route==='messages'}" :aria-current="route==='messages'?'page':undefined" aria-label="消息" title="消息" @click="go('messages')"><span class="nav-icon"><ui-icon name="message"></ui-icon></span><span>消息</span><strong v-if="unreadCount" class="unread-count">{{unreadCount}}</strong></button>
+          <button class="dock-action" :class="{selected:settingsArea}" aria-label="设置" title="设置" :aria-current="settingsArea?'page':undefined" @click="go('accounts')"><span class="nav-icon"><ui-icon name="settings"></ui-icon></span><span>设置</span></button>
+        </div>
+        </div>
+      </aside>
+
+      <main id="workspace-main" class="main-area" tabindex="-1">
+        <div v-for="row in verificationRequests" :key="row.id" class="action-feedback warning platform-verification-alert">
+          <span role="alert">{{platformName(row.platform)}}要求安全验证。采集已暂停，已读数据已保存。请在官网页面手动完成验证。</span>
+          <el-button v-if="route!=='browser'||activeTab?.id!==row.tabId||activeTab?.error" text @click="openPlatformLogin(row.profileId)">打开{{platformName(row.platform)}}验证页</el-button>
+          <el-button v-else text :disabled="isBusy('platform-verification')||state.platformLoginChecks?.some(check=>check.profileId===row.profileId&&check.status==='checking')" @click="confirmPlatformVerification(row.profileId)">完成后核验</el-button>
+          <span v-if="feedback.verification?.type==='error'&&row.profileId===state.activeProfileId" role="status">{{feedback.verification.message}}</span>
+        </div>
+        <div v-if="taskConnection" class="action-feedback" role="status">{{taskConnection}}</div>
+        <div v-else-if="waitingTask" class="action-feedback" role="status" :data-task-state="waitingTask.status">
+          <progress :aria-label="toolLabel(waitingTask.name)"></progress> {{toolLabel(waitingTask.name)}} · {{waitingTask.msg}}
+        </div>
+        <div v-else-if="taskNotice" class="action-feedback task-resume-feedback" :class="{error:taskNotice.status==='failed'||taskNotice.queryError}" :data-task-state="taskNotice.status" role="status">
+          <progress v-if="taskNotice.status==='pending'||taskNotice.status==='running'" :aria-label="toolLabel(taskNotice.name)"></progress>
+          {{toolLabel(taskNotice.name)}} · {{taskNotice.msg}} <span v-if="taskNotice.result?.path">{{taskNotice.result.path}}</span>
+          <el-button v-if="['success','failed'].includes(taskNotice.status)" text aria-label="关闭任务结果" @click="taskNotice=null"><ui-icon name="close"></ui-icon></el-button>
+        </div>
+
+        <div class="mobile-toolbar"><el-button v-if="!sidebarCollapsed" class="icon-button" text @click="toggleSidebar" aria-label="打开导航" aria-expanded="false" aria-controls="dealer-navigation"><ui-icon name="panel"></ui-icon></el-button><span>{{routeLabels[route]}}</span></div>
+
+        <div v-if="loadError" class="connection-error" role="alert"><ui-icon name="alert"></ui-icon><span><business-text :text="loadError"></business-text></span><el-button text type="primary" :disabled="loading" @click="fetchState">重新连接</el-button></div>
+
+        <message-center v-show="route==='messages'" :state="state" :call="tool" @navigate="go"></message-center>
+        <nav v-if="settingsArea" class="workspace-subnav settings-navigation" aria-label="设置分类">
+          <template v-for="s in commonSettings" :key="s[0]">
+            <button v-if="s[0]!=='api'||auth.user" type="button" :aria-current="settingsSelection===s[0]?'page':undefined" :class="{selected:settingsSelection===s[0]}" @click="selectSettings(s)">{{s[1]}}</button>
+          </template>
+          <el-dropdown trigger="click" @command="selectSettings" @visible-change="browserOverlay=$event"><button type="button" aria-label="更多设置" :class="{selected:otherSettingLabel!=='更多设置'}">{{otherSettingLabel}}<ui-icon name="chevron"></ui-icon></button>
+            <template #dropdown><el-dropdown-menu><el-dropdown-item v-for="s in otherSettings" :key="s[0]" :command="s" :disabled="settingsSelection===s[0]">{{s[1]}}</el-dropdown-item></el-dropdown-menu></template>
+          </el-dropdown>
+        </nav>
+        <section v-if="route==='settings'" class="software-settings" aria-label="软件设置">
+          <automation-settings v-if="settingsTab==='tasks'" :state="state" :call="tool"></automation-settings>
+          <reply-settings v-else-if="settingsTab==='reply'" :state="state" :call="tool"></reply-settings>
+          <message-settings v-else-if="settingsTab==='messages'" :state="state" :call="tool"></message-settings>
+          <dealer-settings v-else-if="settingsTab==='api'&&auth.user" :user="auth.user" :state="state" :call="tool" @user-changed="auth.user=$event"></dealer-settings>
+          <section v-else-if="settingsTab==='identity'&&auth.user" class="wb-card settings-identity" aria-label="登录账户">
+            <div class="identity-heading"><span class="login-avatar" aria-hidden="true"><ui-icon name="person"></ui-icon></span><div><strong>{{loginName}}</strong><p>{{auth.user.role==='admin'?'管理员':'成员'}}</p></div></div>
+            <account-password></account-password><el-button @click="signOut">退出登录</el-button>
+          </section>
+          <section v-else-if="settingsTab==='about'" class="wb-card account-about"><h2>Dealer {{state.version}}</h2><p>LuzCrawl {{state.webResearch?.extensionVersion}}</p><p>MediaCrawler · 非商业学习使用许可证 1.1</p></section>
+        </section>
+        <dealer-dashboard v-if="route==='account-center'&&centerProfile" :key="centerProfile.id" :state="state" :profile="centerProfile" :accounts="centerAccounts" :busy="isBusy('profile-select')" :call="tool" @select-account="openAccountCenter"></dealer-dashboard>
+        <div v-else-if="route==='account-center'" class="wb-card"><el-button @click="go('accounts')">管理平台账号</el-button></div>
+        <dealer-resources v-if="route==='resources'" :state="state" :call="tool" @navigate="go"></dealer-resources>
+        <creator-workbench v-show="route==='creator'" :active="route==='creator'" :state="state" :call="tool" @navigate="go" @phrases="openPhrases"></creator-workbench>
+        <acquisition-workbench ref="acquisitionView" v-show="route==='acquisition'" :state="state" :call="tool" @navigate="go" @phrases="openPhrases"></acquisition-workbench>
+        <section v-show="route==='phrases'" class="styles-page"><style-manager :state="state" :call="tool" :target="phraseTarget" @select-style="previewStyle=$event"><reply-phrases :style-id="previewStyle" :state="state" :call="tool" :target="phraseTarget" :feedback="phraseFeedback" @back="backFromPhrases" @apply="applyPhrase"></reply-phrases></style-manager></section>
+        <account-manager v-if="route==='accounts'" :state="state" :call="tool" @create-account="openCreate"></account-manager>
+        <nav v-show="browserRoute" class="workspace-subnav" aria-label="浏览器功能"><el-select v-if="route!=='web'&&visibleProfiles.length" class="browser-account-select" :model-value="state.activeProfileId" :disabled="isBusy('profile-select')||browseBusy" aria-label="切换浏览器账号" @update:model-value="selectProfile"><el-option v-for="p in visibleProfiles" :key="p.id" :value="p.id" :label="platformName(p.platform)+' · '+p.displayName"/></el-select><button :class="{selected:route==='browser'}" @click="go('browser')">网页浏览</button><button :class="{selected:route==='comments'}" @click="go('comments')">评论处理</button><button :class="{selected:route==='web'}" @click="go('web')">网页采集</button></nav>
+        <section v-if="route==='admin'" class="manager-surface" aria-label="内置管理后台" ref="managerHost"><div v-if="managerError" role="alert">{{managerError}} <el-button @click="loadManager">重新连接</el-button></div><a v-else-if="!isDesktop" :href="state.keyManagementUrl" target="_blank" rel="noopener">打开账号与密钥管理</a><span v-else role="status">正在打开管理后台…</span></section>
+        <web-collection v-show="route==='web'" :active="route==='web'" :state="state" :call="tool"></web-collection>
+        <section class="workbench" v-show="route==='browser'||route==='comments'" :class="{'show-comments':route==='comments'}" aria-label="浏览器与评论工作区">
+
+          <section class="browser-panel" aria-label="内置浏览器">
+            <div v-if="!activeTab?.manualEditor" class="browser-tools"><div class="browser-tool-row"><browser-extras :state="state" :call="tool" @resize="scheduleBounds" @overlay="browserOverlay=$event"></browser-extras>
+              <form class="address-form" @submit.prevent="openUrl">
+                <label class="sr-only" for="page-url">网页地址</label><el-input id="page-url" v-model="address" :disabled="!activeProfile || browseBusy" placeholder="输入当前账号网站的 HTTPS 链接" @input="addressDirty=true"><template #prefix><ui-icon name="link"></ui-icon></template></el-input><el-button native-type="submit" :disabled="!activeProfile || !address.trim() || browseBusy"><ui-icon name="arrow-right"></ui-icon><span>打开</span></el-button>
+              </form>
+              <form v-if="activeProfile?.platform!=='web'" class="search-form" @submit.prevent="searchPage"><label class="sr-only" for="page-search">平台搜索</label><el-input id="page-search" v-model="query" :disabled="!activeProfile || browseBusy" maxlength="100" placeholder="在当前平台搜索"><template #prefix><ui-icon name="search"></ui-icon></template></el-input><el-button native-type="submit" :disabled="!activeProfile || !activeAccess.readAllowed || !query.trim() || browseBusy">搜索</el-button></form>
+              <div class="browser-action-row" role="group" aria-label="网页读取操作"><div class="browser-buttons"><el-button :disabled="!activeProfile || !activeAccess.readAllowed || browseBusy" @click="readPage"><ui-icon name="scan"></ui-icon><span>读取</span></el-button><el-button class="scroll-page" aria-label="向下浏览" :disabled="!activeProfile || !activeAccess.readAllowed || browseBusy" @click="scrollPage"><ui-icon name="arrow-down"></ui-icon></el-button></div></div>
+              </div><acquisition-progress v-if="pageCommentProgress" :job="pageCommentProgress" @dismiss="dismissPageComments"></acquisition-progress><div v-if="(feedback.browse?.type==='error'&&!pageCommentProgress) || feedback.browse?.locate" class="action-feedback" :class="feedback.browse?.type" role="status"><business-text :text="browseBusy?'正在处理页面操作':feedback.browse?.message || '\u00a0'"></business-text></div>
+            </div>
+            <p v-if="activeTab?.manualEditor&&feedback.browse?.type==='error'" class="action-feedback error" role="alert">{{feedback.browse.message}}</p><p v-if="activeTab?.error||activeTab?.notice" class="action-feedback" role="status">{{activeTab.error||activeTab.notice}}</p>
+            <div v-if="!pendingLink&&!activeTab?.platformVerification&&(activeTab?.platformLogin||otherPlatformLogins.length||feedback.verification)&&!activeTab?.manualEditor" class="page-notice verification-notice">
+              <p v-if="activeTab?.platformLogin||feedback.verification" role="status">{{feedback.verification?.message||'登录后自动核验账号'}}</p>
+              <el-button v-for="row in otherPlatformLogins" :key="row.id" text @click="openPlatformLogin(row.profileId)">打开{{platformName(row.platform)}}登录页</el-button>
+            </div>
+            <div v-else-if="!pendingLink&&!activeTab?.platformVerification&&(gateMessage || loginMessage)" class="page-notice" role="status"><ui-icon name="shield"></ui-icon><div><p v-if="gateMessage">{{gateMessage}}</p><p v-if="loginMessage">{{loginMessage}}</p></div></div>
+            <div class="browser-tabs">
+              <div class="browser-tab-list" ref="browserTabList" role="tablist" aria-label="浏览器标签">
+                <div v-for="t in (state.browserTabs||[]).filter(t=>t.profileId===state.activeProfileId)" :key="t.id" :data-tab-id="t.id" class="browser-tab" :class="{selected:t.id===activeTab?.id}" role="presentation">
+                  <button class="browser-tab-title" type="button" role="tab" :aria-selected="t.id===activeTab?.id" :title="t.title" @click="selectBrowserTab(t)">{{t.title}}</button>
+                  <button class="browser-tab-close" type="button" :aria-label="'关闭标签 '+t.title" title="关闭标签" @click="tool('browser_tab_close',{profileId:state.activeProfileId,tabId:t.id})"><ui-icon name="close"></ui-icon></button>
+                </div>
+              </div>
+              <button class="browser-tab-new" type="button" :disabled="!activeProfile" aria-label="新建浏览器标签" title="新建浏览器标签" @click="tool('browser_tab_new',{profileId:state.activeProfileId})"><ui-icon name="plus"></ui-icon></button>
+            </div>
+            <div class="browser-document" :class="{'with-manuscript':!!activeManuscript&&route==='browser'}"><creator-manuscript v-if="activeManuscript&&route==='browser'" :key="activeTab.id" :copy="activeManuscript" :call="tool" :tab-id="activeTab.id" :tab-loading="activeTab.loading||!!pendingLink" :write-allowed="activeAccess.writeAllowed" :account-name="activeProfile?.displayName"></creator-manuscript><div id="browser-host" ref="browserHost" class="browser-host" :aria-label="isDesktop?'平台网页':'桌面浏览器占位区'">
+              <div v-if="pendingLink" class="browser-placeholder" role="status">{{pendingLink.tabId?'正在切换标签…':'正在打开网页…'}}</div><div v-else-if="!activeProfile" class="browser-placeholder"><span class="placeholder-icon"><ui-icon name="browser"></ui-icon></span><h2>暂无浏览器账号</h2><el-button type="primary" @click="go('accounts')">管理平台账号</el-button></div>
+              <div v-else-if="!isDesktop" class="browser-placeholder"><span class="placeholder-icon"><ui-icon name="monitor"></ui-icon></span><h2>内置浏览器在桌面程序中打开</h2></div>
+            </div></div>
+          </section>
+
+          <aside class="comments-panel" aria-label="评论与回复">
+            <div class="panel-tabs" role="group" aria-label="数据与助手"><button type="button" :class="{selected:sideTab==='comments'}" @click="sideTab='comments'">评论</button><button type="button" :class="{selected:sideTab==='ai'}" @click="sideTab='ai'">AI 浏览</button><button type="button" :class="{selected:sideTab==='data'}" @click="sideTab='data'">网页数据</button></div>
+            <template v-if="sideTab==='comments'">
+            <header class="workspace-functions" aria-label="评论过滤与获取">
+              <div class="comment-filter"><el-input v-model="commentQuery" aria-label="筛选已加载评论" placeholder="筛选评论或作者" clearable><template #prefix><ui-icon name="search"></ui-icon></template></el-input></div>
+              <el-button type="primary" :disabled="!activeProfile||!activeAccess.readAllowed||browseBusy" @click="readComments"><ui-icon name="message"></ui-icon>获取评论</el-button>
+            </header>
+            <section class="workspace-data browser-comment-data" aria-label="浏览器评论数据">
+              <div class="workspace-table-scroll" ref="commentsList" tabindex="0" role="region" aria-label="已加载评论表格">
+                <table class="workspace-data-table" style="--workspace-table-min:510px">
+                  <thead><tr><th scope="col">作者</th><th scope="col">评论</th><th scope="col">时间</th><th scope="col" class="workspace-count">点赞</th><th scope="col" class="workspace-count">回复</th></tr></thead>
+                  <tbody><template v-for="comment in pagedBrowserComments" :key="comment.id">
+                    <tr :class="{selected:selectedCommentId===comment.id}"><th scope="row"><span class="workspace-avatar-label"><observed-avatar :src="snapshotAvatar(state.activeProfileId,snapshot,comment)" :revision="comment.avatar"></observed-avatar>{{comment.author||'作者未识别'}}</span></th>
+                     <td class="workspace-row-text"><button type="button" class="text-link" :aria-pressed="selectedCommentId===comment.id" @click="selectComment(comment)">{{comment.text}}</button></td><td>{{comment.time||'—'}}</td><td class="workspace-count">{{comment.likes??'—'}}</td><td class="workspace-count">{{comment.reply_count??'—'}}</td></tr>
+                    <tr v-if="selectedCommentId===comment.id&&comment.parent_id" class="workspace-detail"><td colspan="5">{{parentCommentText(comment)}}</td></tr>
+                  </template></tbody>
+                </table>
+                <p v-if="!visibleComments.length" class="workspace-empty">{{comments.length?'没有匹配的已加载评论':'暂无已加载评论'}}</p>
+              </div>
+              <div v-if="visibleComments.length>browserPageSize" class="workspace-data-footer"><el-pagination v-model:current-page="browserCommentPage" :page-size="browserPageSize" :total="visibleComments.length" :pager-count="5" layout="prev, pager, next" aria-label="已加载评论分页"/></div>
+            </section>
+
+            <section class="reply-panel" aria-label="回复编辑">
+              <div class="reply-heading"><h2>回复</h2><span v-if="selectedComment" class="reply-recipient">{{selectedComment.author || '当前评论'}}</span><span v-if="activeDraft" class="status-tag" :class="statusClass(effectiveDraftStatus)">{{statusText(effectiveDraftStatus)}}</span></div>
+              <div v-if="selectedComment" class="reply-context">{{selectedComment.text}}</div>
+              <div v-else class="reply-context muted">选择一条评论后填写回复</div>
+              <el-select v-model="replyStyle" aria-label="当前回复风格" :disabled="replyLocked||replyBusy"><el-option v-for="s in enabledStyles" :key="s.id" :value="s.id" :label="s.name"></el-option></el-select><label class="sr-only" for="reply-text">回复内容</label><el-input id="reply-text" v-model="replyText" type="textarea" :rows="4" maxlength="300" show-word-limit resize="none" :disabled="!selectedComment || replyLocked || replyBusy" :placeholder="selectedComment?'填写回复内容':'请先选择评论'" :aria-invalid="Boolean(replyValidation)" aria-describedby="reply-validation"></el-input>
+              <div id="reply-validation" class="reply-validation" role="status">{{replyValidation || '\u00a0'}}</div>
+              <div class="reply-actions"><el-button :disabled="!selectedComment || replyLocked || replyBusy" @click="chooseCommentPhrase">选用话术</el-button><el-button :disabled="!selectedComment || !state.ai.configured || replyLocked || replyBusy" @click="generateDraft"><ui-icon name="sparkles"></ui-icon><span>AI 起草</span></el-button><div class="reply-submit-actions"><el-button :disabled="!canVerify || replyBusy" @click="verifyReply"><ui-icon name="refresh"></ui-icon><span>回查</span></el-button><el-button type="primary" :disabled="!canPrimaryReply || replyBusy" @click="primaryReply"><ui-icon name="send"></ui-icon><span>{{replyButtonLabel}}</span></el-button></div></div>
+              <div class="reply-feedback" :class="feedback.reply?.type" role="status"><business-text :text="replyBusy?'正在处理回复':replyStatusMessage || feedback.reply?.message || '\u00a0'"></business-text></div>
+            </section>
+            </template>
+            <section v-if="sideTab==='ai'" class="assistant-panel" aria-label="AI 浏览助手">
+              <div v-if="!state.ai.configured&&auth.user" class="assistant-config"><el-button @click="selectSettings(['api'])">配置模型</el-button></div>
+              <details v-else-if="!auth.user" class="assistant-config"><summary>模型设置</summary><form class="model-form" @submit.prevent="saveModel"><el-input v-model="aiModel" aria-label="模型名称" :disabled="aiRunning"></el-input><el-button native-type="submit" :disabled="aiRunning||isBusy('ai-model')||!aiModel.trim()">保存模型</el-button></form><el-button :disabled="isBusy('ai-check')||aiRunning" @click="checkAI">测试连接</el-button></details>
+              <form class="agent-form" @submit.prevent="runAI"><label for="ai-task">浏览任务</label><el-input id="ai-task" v-model="aiTask" type="textarea" :rows="4" maxlength="2000" :disabled="aiRunning" placeholder="例如：读取当前作品评论，归纳用户提出的需求，并列出对应原文" aria-label="浏览任务"></el-input><p>网页文字与已加载评论会发送到 DeepSeek 分析。</p><el-checkbox v-if="activeAccess.writeAllowed" v-model="aiAllowReply" :disabled="aiRunning || !activeAccess.writeAllowed || activeProfile?.platform==='web'">允许 AI 发送 1 条回复</el-checkbox><span v-else role="status">{{activeAccess.readAllowed?'平台只读 · 可在评论中起草':'平台自动操作已暂停'}}</span><div class="agent-actions"><el-button type="primary" native-type="submit" :disabled="!activeProfile || !aiTask.trim() || !state.ai.configured || !activeAccess.writeAllowed || aiRunning || isBusy('ai-browse')">运行任务</el-button><el-button :disabled="!aiRunning || isBusy('ai-cancel')" @click="cancelAI">停止</el-button></div></form>
+              <div class="agent-feedback" :class="feedback.ai?.type" role="status"><business-text :text="isBusy('ai-check')?'正在连接模型，请稍候':isBusy('ai-model')?'正在保存模型':feedback.ai?.message || '\u00a0'"></business-text></div>
+              <div v-if="latestRun" class="agent-result"><div class="result-heading"><h3>{{runStatus(latestRun.status)}}</h3><span>{{latestRun.steps.length}} 次观测</span></div><ol class="agent-steps"><li v-for="(step,index) in latestRun.steps" :key="index"><strong>{{actionLabel(step.action)}}</strong><span>{{step.textChars}} 字 · {{step.comments}} 条评论</span><p>{{step.title || '已读取页面'}}</p><p v-if="step.gate">{{step.gate}}</p></li></ol><p v-if="latestRun.error" class="error"><business-text :text="latestRun.error"></business-text></p><div v-if="latestRun.reply" class="ai-sent-reply"><h3>AI 回复</h3><p>{{latestRun.reply.text}}</p><span class="status-tag" :class="statusClass(latestRun.reply.status)">{{statusText(latestRun.reply.status)}}</span></div><h3 v-if="latestRun.summary">任务结果</h3><pre v-if="latestRun.summary" class="agent-summary"><business-text :text="latestRun.summary"></business-text></pre><details v-for="(page,index) in latestRun.pages" :key="index" class="observation"><summary>原始观测 {{index+1}} · {{page.text.length}} 字</summary><p><named-link :url="page.url" label="查看观测页面"></named-link></p><p>{{formatTime(page.capturedAt)}}</p><pre><business-text :text="page.text"></business-text></pre></details></div>
+            </section>
+            <section v-if="sideTab==='data'" class="data-panel" aria-label="真实网页数据"><h2>网页数据</h2><dl><div><dt>来源</dt><dd><named-link v-if="snapshot.url" :url="snapshot.url" label="当前页面"></named-link><span v-else>尚未打开网页</span></dd></div><div><dt>采集时间</dt><dd>{{formatTime(snapshot.capturedAt)}}</dd></div><div><dt>已读取</dt><dd>{{snapshot.text?.length || 0}} 字 · {{comments.length}} 条评论</dd></div></dl><el-button :disabled="!activeProfile || activeProfile.temporary || browseBusy || isBusy('export')" @click="exportData">导出评论表格</el-button><p class="export-feedback" role="status"><business-text :text="feedback.data?.message || '\u00a0'"></business-text></p><details><summary>页面链接 {{snapshot.links?.length || 0}}</summary><div class="observed-links"><button v-for="(link,index) in snapshot.links" :key="index" type="button" :disabled="browseBusy" @click="openObservedLink(link)">{{link.text && !/https?:\/\//i.test(link.text)?link.text:'查看页面 '+(index+1)}}</button></div></details></section>
+          </aside>
+        </section>
+
+        <operation-records v-show="route==='records'" :state="state" :call="tool" @open-post="openRecordPost" @verify="verifyRecord"></operation-records>
+        <p v-if="route==='records' && feedback.record" class="wb-feedback" role="status"><business-text :text="feedback.record.message"></business-text></p>
+      </main>
+    </div>
+
+    <el-dialog aria-label="添加账号" v-model="createDialog" width="460px" align-center :close-on-click-modal="false" :close-on-press-escape="!isBusy('profile-create')" :show-close="!isBusy('profile-create')" @closed="restoreDialogFocus">
+      <template #header><h2>添加账号</h2></template><el-form label-position="top" @submit.prevent="createProfile" id="create-profile-form"><el-form-item label="账号名称" :error="createErrors.name"><el-input ref="profileNameInput" v-model="newProfile.name" maxlength="30" placeholder="例如：内容运营" :disabled="isBusy('profile-create') || creationDone" aria-label="账号名称" @input="createErrors.name=''" ></el-input></el-form-item><el-form-item label="平台"><el-radio-group v-model="newProfile.platform" :disabled="isBusy('profile-create') || creationDone" aria-label="账号平台"><el-radio-button value="xhs">小红书</el-radio-button><el-radio-button value="douyin">抖音</el-radio-button><el-radio-button value="web">普通网站</el-radio-button></el-radio-group></el-form-item><el-form-item v-if="newProfile.platform==='web'" label="网站首页"><el-input v-model="newProfile.homeUrl" placeholder="https://example.com" aria-label="网站首页" :disabled="isBusy('profile-create') || creationDone"></el-input><p class="session-explanation">此账号仅浏览该网站域名下的页面</p></el-form-item><el-form-item label="登录会话"><el-radio-group v-model="newProfile.temporary" :disabled="isBusy('profile-create') || creationDone" aria-label="登录会话保留方式"><el-radio-button :value="false">保留登录</el-radio-button><el-radio-button :value="true">临时使用</el-radio-button></el-radio-group></el-form-item><p class="session-explanation">{{newProfile.temporary?'临时会话关闭后清除登录状态':'登录状态仅保留在本机独立会话中'}}</p><p class="modal-feedback" :class="feedback.create?.type" role="status">{{isBusy('profile-create')?'正在创建账号':feedback.create?.message || '\u00a0'}}</p></el-form>
+      <template #footer><el-button :disabled="isBusy('profile-create')" @click="createDialog=false">关闭</el-button><el-button type="primary" native-type="submit" form="create-profile-form" :disabled="isBusy('profile-create') || creationDone">创建账号</el-button></template>
+    </el-dialog>
+    <el-dialog aria-label="关闭账号" v-model="closeDialog" width="440px" align-center :close-on-click-modal="false" :close-on-press-escape="!isBusy('profile-close')" :show-close="!isBusy('profile-close')" @open="focusCloseCancel" @closed="restoreDialogFocus"><template #header><h2>关闭账号</h2></template><dl class="close-summary"><div><dt>账号</dt><dd>{{closingProfile?.name}}</dd></div><div><dt>会话</dt><dd>{{closingProfile?.temporary?'临时使用':'保留登录'}}</dd></div></dl><p class="session-explanation">{{closingProfile?.temporary?'关闭此账号窗口并清除临时登录会话':'关闭此账号窗口'}}</p><p class="modal-feedback" :class="feedback.close?.type" role="status">{{isBusy('profile-close')?'正在关闭账号':feedback.close?.message || '\u00a0'}}</p><template #footer><el-button ref="closeCancelButton" :disabled="isBusy('profile-close')" @click="closeDialog=false">取消</el-button><el-button type="primary" :disabled="isBusy('profile-close') || closeDone" @click="closeProfile">确认关闭</el-button></template></el-dialog>
+  </div>
+  <noscript>请启用 JavaScript 使用 RPA 工作台。</noscript>
+  <script src="vendor/vue.global.prod.js"></script>
+  <script src="vendor/element-plus.js"></script>
+  <script src="vendor/element-plus-zh-cn.js"></script>
+<template id="web-template">
+  <section class="web-page" aria-label="网页采集工作区">
+    <form class="web-form workspace-functions" aria-label="网页采集操作" @submit.prevent="start">
+      <nav class="cr-subnav" aria-label="采集方式"><button type="button" :aria-pressed="mode==='search'" @click="mode='search'">关键词搜索</button><button type="button" :aria-pressed="mode==='url'" @click="mode='url'">从网址开始</button></nav>
+      <div class="web-columns">
+        <label class="web-field web-input"><span>{{mode==='search'?'关键词':'起始网址'}}</span><el-input v-model="input" :maxlength="mode==='search'?120:4096" :placeholder="mode==='search'?'输入主题或产品名':'https://'" :aria-label="mode==='search'?'采集关键词':'采集起始网址'"></el-input></label>
+        <label v-if="mode==='search'" class="web-field web-source"><span>搜索来源</span><el-select v-model="provider" aria-label="网页搜索来源"><el-option value="exa" label="全网搜索 · Exa"></el-option><el-option value="community" label="社区网页 · Hacker News"></el-option><el-option value="github" label="开源项目 · GitHub"></el-option><el-option value="brave" label="全网搜索 · Brave" :disabled="!state.webResearch?.brave"></el-option></el-select></label>
+        <label class="web-field"><span>最多读取</span><el-input-number v-model="limit" :min="1" :max="30" :precision="0" aria-label="最多读取页数"></el-input-number></label>
+      </div>
+      <div class="web-controls"><el-button type="primary" native-type="submit" :disabled="!!busy||activeJob||!input.trim()">开始采集</el-button><el-checkbox v-model="follow">继续读取页内同站链接</el-checkbox></div>
+    </form>
+    <p v-if="state.webResearch?.extensionError" class="web-note" role="alert"><business-text :text="state.webResearch.extensionError"></business-text></p>
+    <p class="web-feedback" :class="{error}" aria-live="polite"><business-text :text="message || '\u00a0'"></business-text> <button v-if="savedFolder" class="cr-link" type="button" @click="openFolder(savedFolder)">打开文件夹</button></p>
+    <header class="workspace-functions" aria-label="采集记录操作"><div class="web-head"><h2>采集记录</h2><el-select v-if="jobs.length" :model-value="selected?.id" @update:model-value="chosen=$event" aria-label="选择采集任务"><el-option v-for="j in jobs" :key="j.id" :value="j.id" :label="jobName(j)+' · '+label(j.status)"></el-option></el-select></div>
+      <div v-if="job" class="web-actions">
+        <template v-if="gate"><el-button @click="control('show')" :disabled="!!busy">{{job.status==='login'?'打开登录页':'打开验证页'}}</el-button><el-button type="primary" @click="control('resume')" :disabled="!!busy">处理后继续</el-button></template>
+        <el-button v-else-if="job.canResume" @click="control('resume')" :disabled="!!busy">继续采集</el-button>
+        <el-button v-if="job.status==='running'||gate" @click="control('cancel')" :disabled="!!busy">停止采集</el-button>
+        <el-dropdown v-if="job.read" trigger="click" :disabled="!!busy" @command="exportJob"><el-button :disabled="!!busy">导出<ui-icon name="chevron"></ui-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="txt">TXT</el-dropdown-item><el-dropdown-item command="json">JSON</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
+      </div>
+    </header>
+    <p v-if="!jobs.length" class="web-empty">暂无采集记录。</p>
+    <template v-if="job">
+      <section class="workspace-data workspace-job-data" aria-label="采集任务概况">
+        <div class="web-job-head"><h3>{{label(job.status)}}</h3><time class="web-muted">{{time(job.updated)}}</time></div>
+        <dl class="workspace-metrics"><div><dt>已读页面</dt><dd>{{job.read}} / {{job.limit}}</dd></div><div><dt>发现网址</dt><dd>{{job.discovered}}</dd></div><div><dt>未读成功</dt><dd>{{job.skipped}}</dd></div></dl>
+        <p v-if="job.message" class="workspace-job-message" role="status"><business-text :text="job.message"></business-text> <named-link v-if="gate && job.current" :url="job.current" label="查看待处理页面"></named-link></p>
+      </section>
+      <section class="workspace-data" aria-label="网页采集结果">
+       <div class="workspace-table-scroll" tabindex="0" role="region" aria-label="网页采集表格">
+        <table class="workspace-data-table"><thead><tr><th scope="col">页面</th><th scope="col" class="workspace-count">字符</th><th scope="col" class="workspace-count">附件</th><th scope="col">操作</th></tr></thead>
+         <tbody><template v-for="p in job.pages" :key="p.id">
+          <tr><th scope="row">{{p.title}}</th><td class="workspace-count">{{p.chars.toLocaleString()}}</td><td class="workspace-count">{{p.assets}}</td><td><button class="text-link" type="button" :aria-expanded="expanded===p.id" @click="togglePage(p)">{{expanded===p.id?'收起':'查看'}}</button></td></tr>
+        <tr v-if="expanded===p.id" class="workspace-detail"><td colspan="4"><div class="web-detail"><template v-if="page && page.id===p.id">
+          <div><el-button :disabled="activeJob||!!busy" @click="original">在内置浏览器查看原页</el-button></div>
+          <details open><summary>正文</summary><pre><business-text :text="page.text"></business-text></pre></details>
+          <details v-if="page.headings.length"><summary>标题结构 · {{page.headings.length}}</summary><table class="workspace-data-table" style="--workspace-table-min:320px"><thead><tr><th scope="col">层次</th><th scope="col">标题</th></tr></thead><tbody><tr v-for="(h,i) in page.headings" :key="i"><td>H{{h.level}}</td><td>{{h.text}}</td></tr></tbody></table></details>
+          <details v-if="page.tables.length"><summary>表格 · {{page.tables.length}}</summary><div v-for="(t,i) in page.tables" :key="i" class="web-table"><h4 v-if="t.caption">{{t.caption}}</h4><table><tbody><tr v-for="(row,r) in t.rows" :key="r"><td v-for="(cell,c) in row" :key="c">{{cell}}</td></tr></tbody></table></div></details>
+          <details v-if="page.links.length"><summary>页内链接 · {{page.links.length}}</summary><table class="workspace-data-table" style="--workspace-table-min:320px"><thead><tr><th scope="col">页面链接</th></tr></thead><tbody><tr v-for="l in page.links" :key="l.url"><td><named-link :url="l.url" :label="l.title||'查看链接'"></named-link></td></tr></tbody></table></details>
+          <details v-if="page.assets.length"><summary>可下载内容 · {{page.assets.length}}</summary><div class="web-asset" v-for="(a,i) in page.assets" :key="a.url"><span>{{a.title||a.kind}}<br><small><named-link :url="a.url" label="查看附件来源"></named-link></small></span><el-button :disabled="!!busy" @click="download(i)">下载</el-button></div></details>
+        </template><span v-else class="web-muted">正在读取本机记录…</span></div></td></tr>
+         </template></tbody>
+        </table>
+        <p v-if="!job.pages.length" class="workspace-empty">暂无已采集页面</p>
+       </div>
+      </section>
+      <details v-if="job.issues.length" class="workspace-data workspace-disclosure"><summary>未读原因 · {{job.issues.length}}</summary><div class="workspace-table-scroll" tabindex="0" role="region" aria-label="未读页面表格"><table class="workspace-data-table"><thead><tr><th scope="col">页面</th><th scope="col">原因</th></tr></thead><tbody><tr v-for="i in job.issues" :key="i.url"><td><named-link :url="i.url" label="查看页面"></named-link></td><td><business-text :text="i.message"></business-text></td></tr></tbody></table></div></details>
+      <details v-if="job.downloads.length" class="workspace-data workspace-disclosure"><summary>已下载 · {{job.downloads.length}}</summary><div class="workspace-table-scroll" tabindex="0" role="region" aria-label="下载记录表格"><table class="workspace-data-table"><thead><tr><th scope="col">文件</th><th scope="col" class="workspace-count">大小（字节）</th></tr></thead><tbody><tr v-for="d in job.downloads" :key="d.path"><td>{{d.path}}</td><td class="workspace-count">{{d.size.toLocaleString()}}</td></tr></tbody></table></div></details>
+    </template>
+  </section>
+</template>
+<template id="creator-template">
+  <section class="creator-page" aria-label="运营助手">
+    <el-config-provider :locale="pickerLocale">
+    <header class="workspace-functions cr-topbar" aria-label="运营功能区">
+      <div v-if="profiles.length" class="cr-account-switch" role="group" aria-label="切换运营账号">
+        <button v-for="p in profiles" :key="p.id" class="cr-account-button" type="button"
+          :aria-label="accountLabel(p)" :title="accountLabel(p)" :aria-pressed="!douyinOpen&&pid===p.id"
+          :disabled="!!busy" @click="pid=p.id;douyinOpen=false">
+          <observed-avatar v-if="p.avatarMime" class="cr-account-avatar" :src="'/api/avatars/'+p.id+'?v='+encodeURIComponent(p.profileSyncedAt||'')"></observed-avatar>
+          <span class="cr-account-placeholder" aria-hidden="true"><ui-icon name="person"></ui-icon></span>
+        </button>
+      </div>
+      <nav class="cr-subnav" aria-label="运营功能">
+        <button v-for="s in (profiles.length?sections:[])" :key="s" type="button"
+          :disabled="!availableSections.includes(s)" :aria-pressed="!douyinOpen&&section===s" @click="section=s;douyinOpen=false">{{s==='分析'?'作品':s}}</button>
+        <button type="button" :aria-pressed="douyinOpen" @click="douyinOpen=true">抖音开放平台</button>
+      </nav>
+      <div class="cr-sync-slot">
+        <el-button v-if="currentProfile&&!douyinOpen&&section==='分析'&&access.readAllowed" type="primary" :loading="busy==='同步数据'" :disabled="!!busy" @click="sync">同步作品</el-button>
+      </div>
+    </header>
+    <dealer-douyin-open v-if="douyinOpen && active"></dealer-douyin-open>
+    <div v-else-if="!profiles.length" class="cr-form"><el-button @click="emit('navigate','accounts')">管理平台账号</el-button></div>
+    <template v-else>
+      <platform-pause-notice :state="state" :profiles="[currentProfile]" :needs-write="section==='自动运行'"></platform-pause-notice>
+      <acquisition-progress v-if="pageCommentProgress && section==='评论'" :job="pageCommentProgress" @dismiss="dismissPageComments"></acquisition-progress>
+      <div v-if="error && !(pageCommentProgress?.status==='failed' && section==='评论')" class="cr-msg wb-card error" role="alert"><business-text :text="message"></business-text></div>
+      <section v-if="section==='分析'" class="workspace-data dealer-surface-in" aria-label="本人作品数据">
+       <div class="workspace-table-scroll" tabindex="0" role="region" aria-label="本人作品表格">
+        <table class="workspace-data-table" style="--workspace-table-min:740px">
+         <thead><tr><th scope="col">作品</th><th scope="col">发布时间</th><th v-for="[key,label] in stats" :key="key" scope="col" class="workspace-count">{{label}}</th><th scope="col">状态</th></tr></thead>
+         <tbody is="vue:transition-rows" tag="tbody" name="dealer-row"><tr v-for="n in notes" :key="n.id"><th scope="row"><named-link :url="n.url || (currentProfile?.platform==='douyin'?'https://www.douyin.com/video/':'https://www.xiaohongshu.com/explore/')+n.id" :label="n.title"></named-link></th><td>{{n.published||'未获取'}}</td><td v-for="[key] in stats" :key="key" class="workspace-count">{{fmt(n.metrics?.[key])}}</td><td>{{n.status||'—'}}<small v-if="n.metricError" class="workspace-row-note">{{n.metricError}}<span v-if="n.measuredAt"> · {{time(n.measuredAt)}}</span></small><small v-else-if="n.statsUpdated" class="workspace-row-note">{{n.statsUpdated}}</small></td></tr></tbody>
+         <tfoot v-if="notes.length"><tr><th scope="row">合计</th><td>{{notes.length}} 篇</td><td v-for="[key] in stats" :key="key" class="workspace-count">{{fmt(analysis.totals?.[key])}}</td><td></td></tr></tfoot>
+        </table>
+        <p v-if="!notes.length" class="workspace-empty">{{account?.syncedAt?'暂无本人作品':'尚未同步作品'}}</p>
+       </div>
+      </section>
+      <template v-if="section==='创作'&&currentProfile?.platform==='douyin'">
+       <header class="workspace-functions" aria-label="抖音创作操作"><h2>本地文案</h2><el-button type="primary" :disabled="!access.readAllowed" @click="openOfficial()">打开创作页</el-button></header>
+       <section class="workspace-data dealer-surface-in" aria-label="运营文案数据"><div class="workspace-table-scroll" tabindex="0" role="region" aria-label="运营文案表格">
+        <table class="workspace-data-table" style="--workspace-table-min:345px"><thead><tr><th scope="col">标题</th><th scope="col">操作</th></tr></thead><tbody><tr v-for="r in copyResources" :key="r.id"><th scope="row">{{r.title}}</th><td><el-button link :disabled="!access.readAllowed" :aria-label="'打开创作页 · '+r.title" @click="openOfficial(r)">打开创作页</el-button></td></tr></tbody></table>
+        <p v-if="!copyResources.length" class="workspace-empty">暂无本地文案</p>
+       </div></section>
+      </template>
+      <div v-show="section==='创作' && currentProfile?.platform==='xhs'" class="cr-compose dealer-surface-in">
+        <div class="cr-form"><h2>创作图文</h2><label class="cr-field">选题和写作要求<el-input v-model="topic" type="textarea" :rows="5" maxlength="1200" placeholder="写给谁、分享什么、有哪些已知事实"></el-input></label>
+          <label class="cr-field">配图<input type="file" accept="image/png,image/jpeg,image/webp" multiple :disabled="!!busy" @change="upload($event,false)"></label>
+          <div class="cr-muted">不选图片时，将用标题和三个要点自动制作封面。</div>
+          <div class="cr-preview-list"><div class="cr-image" v-for="(m,i) in files" :key="m.id"><img :src="img(m)" :alt="m.name"><button @click="files.splice(i,1)">移除</button></div></div>
+          <div><el-button type="primary" :disabled="!!busy||!access.readAllowed||!topic.trim()" @click="generate">生成图文草稿</el-button></div>
+          <div class="cr-field"><label for="cr-plan-at">选题排期时间（本机时间）</label>
+            <el-date-picker id="cr-plan-at" data-business-date type="datetime" v-model="planTime" format="YYYY/MM/DD HH:mm" time-format="HH:mm" placeholder="选择日期和时间" aria-label="选题排期时间" :disabled="!!busy||!access.writeAllowed"></el-date-picker></div>
+          <div><el-button :disabled="!!busy||!access.writeAllowed||!topic.trim()||!planTime" @click="plan">加入选题排期</el-button></div>
+          <section v-if="account?.plans?.length" class="workspace-data" aria-label="选题排期"><div class="workspace-table-scroll" tabindex="0" role="region" aria-label="选题排期表格"><table class="workspace-data-table" style="--workspace-table-min:440px"><thead><tr><th scope="col">选题</th><th scope="col">时间</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody><tr v-for="item in account.plans" :key="item.id"><th scope="row">{{item.topic}}</th><td>{{time(item.at)}}</td><td>{{status(item.status)}}<span v-if="item.message" class="workspace-row-note">{{item.message}}</span></td><td><button v-if="item.status==='queued'" class="text-link" :disabled="!!busy" @click="run('取消选题',async()=>{await call('cancel_plan',{planId:item.id});message='已取消选题排期。'})">取消排期</button></td></tr></tbody></table></div></section>
+        </div>
+        <div class="cr-form cr-editor"><header class="wb-card-head"><h2>{{access.writeAllowed?'草稿与发布':'本地草稿'}}</h2><el-button :disabled="!access.readAllowed" @click="openOfficial(draft?edit:undefined)">打开创作页</el-button></header><p v-if="!draft" class="cr-muted">生成后可在这里编辑标题、正文、话题和图片。</p>
+          <template v-else><div class="cr-draft-title"><el-select v-model="selected" :disabled="!!busy" aria-label="选择笔记草稿"><el-option v-for="d in drafts" :key="d.id" :value="d.id" :label="d.title+' · '+status(d.status)"></el-option></el-select></div>
+            <label class="cr-field">标题<el-input v-model="edit.title" maxlength="20" :disabled="!canEdit||!!busy"></el-input></label>
+            <label class="cr-field">正文<el-input type="textarea" :rows="6" v-model="edit.body" :disabled="!canEdit||!!busy"></el-input></label>
+            <label class="cr-field">话题（空格分隔）<el-input v-model="edit.tags" :disabled="!canEdit||!!busy"></el-input></label>
+            <div class="cr-preview-list"><div v-for="(m,i) in draftFiles" :key="m.id" class="cr-image"><img :src="img(m)" :alt="m.name"><button v-if="canEdit" :disabled="!!busy" @click="draftFiles.splice(i,1)">移除</button></div></div>
+            <label v-if="canEdit" class="cr-field">添加图片<input type="file" accept="image/png,image/jpeg,image/webp" multiple :disabled="!!busy" @change="upload($event,true)"></label>
+            <div class="cr-muted">{{status(draft.status)}}<template v-if="draft.scheduleAt"> · {{time(draft.scheduleAt)}}</template><template v-if="draft.message"> · <business-text :text="draft.message"></business-text></template><template v-if="draft.noteId"> · 笔记 ID {{draft.noteId}}</template></div>
+            <div v-if="canEdit" class="cr-actions"><el-button :disabled="!!busy" @click="run('保存草稿',async()=>{await save();message='草稿已保存。'})">保存修改</el-button><el-button type="primary" :disabled="!!busy||!access.writeAllowed||!draftFiles.length" @click="askPublish">发布这篇笔记</el-button></div>
+            <div v-if="canEdit" class="cr-field"><label for="cr-draft-at">计划发布时间（本机时间）</label><div class="cr-actions">
+              <el-date-picker id="cr-draft-at" data-business-date type="datetime" v-model="scheduled" format="YYYY/MM/DD HH:mm" time-format="HH:mm" placeholder="选择日期和时间" aria-label="计划发布时间" :disabled="!!busy||!access.writeAllowed"></el-date-picker>
+              <el-button :disabled="!!busy||!access.writeAllowed||!scheduled" @click="scheduleDraft">排期发布</el-button><el-button v-if="draft.status==='scheduled'" :disabled="!!busy" @click="cancelSchedule">取消排期</el-button></div></div>
+            <div v-else><el-button :disabled="!!busy" @click="run('回查笔记',async()=>{const d=await call('reconcile',{draftId:selected});message=d.message||status(d.status)})">回查发布结果</el-button></div>
+          </template>
+        </div>
+      </div>
+      <section v-if="section==='评论' && currentProfile?.platform==='xhs'" class="workspace-data" aria-label="本人笔记评论数据">
+       <div class="workspace-table-scroll" tabindex="0" role="region" aria-label="本人笔记评论表格">
+        <table class="workspace-data-table"><thead><tr><th scope="col">作品</th><th scope="col" class="workspace-count">平台评论</th><th scope="col">读取时间</th><th scope="col">操作</th></tr></thead>
+         <tbody><template v-for="n in notes" :key="n.id">
+          <tr><th scope="row"><named-link :url="n.url||'https://www.xiaohongshu.com/explore/'+n.id" :label="n.title"></named-link></th><td class="workspace-count">{{fmt(n.metrics?.comments)}}</td><td>{{n.commentsReadAt?time(n.commentsReadAt):'尚未读取'}}</td><td><div class="workspace-cell-tools"><el-button :disabled="!!busy||!access.readAllowed" @click="loadComments(n)">读取评论</el-button><button v-if="n.commentsReadAt" class="text-link" :aria-expanded="expanded===n.id" @click="expanded=expanded===n.id?'':n.id">{{expanded===n.id?'收起评论':'查看评论'}}</button></div></td></tr>
+          <tr v-if="expanded===n.id" class="workspace-detail"><td colspan="4">
+           <table v-if="n.inbox?.length" class="workspace-data-table" style="--workspace-table-min:480px" aria-label="评论明细"><thead><tr><th scope="col">用户</th><th scope="col">评论</th><th scope="col">状态</th><th scope="col">回复</th><th scope="col">操作</th></tr></thead>
+            <tbody><tr v-for="c in n.inbox" :key="c.id"><th scope="row">{{c.author}}</th><td>{{c.text}}</td><td>{{[status(c.status),categoryName(c.replyCategory)].filter(Boolean).join(' · ')}}<span v-if="c.status==='skipped'" class="workspace-row-note"><business-text :text="c.message"></business-text></span></td><td>{{c.replyText||c.authorReply||'—'}}</td><td class="workspace-row-action"><button v-if="c.authorReply" type="button" class="text-link" :disabled="!!busy" @click="learnReply(n,c)">选入话术库</button><button v-if="c.status==='pending'&&access.writeAllowed" type="button" class="text-link" :disabled="!!busy" @click="askReply(n,c)">生成并发送回复</button></td></tr></tbody>
+           </table><p v-else class="workspace-empty">暂无读者主评论</p>
+          </td></tr>
+         </template></tbody>
+        </table>
+        <p v-if="!notes.length" class="workspace-empty">暂无本人作品</p>
+       </div>
+      </section>
+      <div v-show="section==='自动运行' && currentProfile?.platform==='xhs'" class="cr-settings"><div class="wb-card-head"><h2>账号自动运行</h2><el-button :loading="busy==='本人验证'" :disabled="!!busy||!access.writeAllowed||ownTest?.selfComment?.status==='confirmed'" title="在当前账号发布一篇仅自己可见的验证笔记并评论" @click="verifyOwn"><ui-icon name="notebook"></ui-icon>{{ownTest?.selfComment?.status==='confirmed'?'本人评论已核实':ownTest?'继续本人验证':'私密发帖自评'}}</el-button></div>
+        <p v-if="ownTest && !error && ownTest.selfComment?.status!=='confirmed'" role="status">{{ownTest.selfComment?.status==='unknown'?'评论已提交，等待读回。':ownTest.message}}</p>
+        <label><el-checkbox v-model="autoSync" :disabled="!access.readAllowed" @change="!autoSync&&(autoReply=false)">定时同步笔记并分析</el-checkbox></label>
+        <label><el-checkbox v-model="autoReply" :disabled="!access.writeAllowed||!autoSync">自动回复评论（每轮最多一条）</el-checkbox></label>
+        <div class="cr-field"><label for="cr-reply-style">回复语气偏好</label>
+          <el-select id="cr-reply-style" v-model="replyCategory" aria-label="回复语气偏好" :disabled="!!busy||!access.writeAllowed">
+            <el-option label="按原评论自动匹配" value="auto"></el-option>
+            <el-option v-for="c in state.replyCatalog" :key="c.id" :value="c.id" :label="c.name"></el-option>
+          </el-select></div>
+        <label class="cr-field">同步间隔（分钟）<el-input-number v-model="minutes" :min="5" :max="1440"></el-input-number></label>
+        <div class="cr-actions"><el-button type="primary" :disabled="!!busy||!access.readAllowed" @click="run('保存设置',async()=>{await call('settings',{sync:autoSync&&access.readAllowed,reply:autoReply&&access.writeAllowed,minutes,replyCategory});message='已保存本账号的自动运行设置。'})">保存设置</el-button>
+        <el-button :disabled="!!busy||!access.readAllowed" @click="run('运行一轮',async()=>{const r=await call('cycle');message='已同步 '+r.read+' 篇，本轮处理 '+r.responses+' 条回复。'})">按已保存设置运行一轮</el-button></div>
+        <p class="cr-muted" v-if="account?.settings?.sync">下次同步 {{time(account.nextRun)}}</p><p class="cr-muted" v-if="account?.cycleError">{{account.cycleError}}</p>
+      </div>
+      <el-dialog v-model="dialogOpen" :aria-label="confirmation?.heading" width="min(440px, 92vw)" append-to-body align-center
+        :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" @open="focusCancel">
+        <template #header="{titleId}"><h2 :id="titleId">{{confirmation?.heading}}</h2></template>
+        <p v-if="confirmation?.action==='reply'">将以「{{confirmation.author}}」回复《{{confirmation.title}}》下的留言：{{confirmation.comment}}</p>
+        <p v-else-if="confirmation">将以「{{confirmation.author}}」公开发布《{{confirmation.title}}》。</p>
+        <p class="modal-feedback" :class="{error}" role="status">{{busy?'正在提交…':message}}</p>
+        <template #footer><el-button ref="cancelButton" :disabled="!!busy" @click="dialogOpen=false">{{actionDone?'关闭':'取消'}}</el-button>
+          <el-button type="primary" :disabled="!!busy||!access.writeAllowed||actionDone" @click="submitConfirmation">{{confirmation?.action==='reply'?'确认回复':'确认发布'}}</el-button></template>
+      </el-dialog>
+    </template>
+    </el-config-provider>
+  </section>
+</template>
+  <div id="hover-address" class="hover-address" hidden></div>
+  <script src="motion.js"></script><script type="module" src="vendor/creator-payload.js"></script><script src="creator-editor.js"></script><script src="dashboard-data.js"></script><script src="dashboard.js"></script><script src="resources.js"></script><script src="phrases.js"></script><script src="acquisition-progress.js"></script><script type="module" src="acquisition.js"></script><script src="douyin-open.js"></script><script src="creator.js"></script><script src="web.js"></script><script src="workbench.js"></script><script src="access.js"></script><script type="module" src="journey.js"></script><script src="messages.js"></script><script src="people.js"></script><script src="reply-rules.js"></script><script src="automation.js"></script><script defer src="app.js"></script>
+</body>
+</html>
+

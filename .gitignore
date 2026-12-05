@@ -1,0 +1,11 @@
+node_modules/
+data/
+release/
+.env
+apikey.txt
+**/apikey.txt
+*.log
+test-results/
+.cache/
+backups/
+Luz-RPA.exe

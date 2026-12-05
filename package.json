@@ -1,0 +1,169 @@
+{
+  "name": "luz-rpa-workbench",
+  "version": "0.16.66",
+  "description": "网页搜索采集、社交获客与小红书笔记运营桌面工作台",
+  "private": true,
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "node scripts/run.mjs start",
+    "test": "node scripts/run.mjs test",
+    "test:electron": "node scripts/run.mjs test:electron",
+    "sync:luzcrawl": "node scripts/sync-luzcrawl.mjs",
+    "dist": "node scripts/run.mjs dist",
+    "dist:setup": "node scripts/run.mjs dist:setup",
+    "tool": "node src/cli.mjs",
+    "mcp": "node src/mcp.mjs",
+    "keys": "node src/key-service-main.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "playwright": "1.58.2",
+    "three": "0.187.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "fflate": "0.8.2",
+    "fs-readdir-recursive": "1.1.0",
+    "ipaddr.js": "2.2.0",
+    "robots-parser": "3.0.1",
+    "write-excel-file": "4.1.1"
+  },
+  "build": {
+    "appId": "local.luz.rpa",
+    "productName": "Dealer",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "ui/**/*",
+      "vendor/**/*",
+      "config/**/*",
+      "package.json",
+      "NOTICE.md",
+      "!**/apikey.txt",
+      "!**/.env",
+      "!**/.env.*"
+    ],
+    "win": {
+      "target": "dir",
+      "signAndEditExecutable": false,
+      "icon": "ui/brand.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": false,
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "language": "2052",
+      "include": "build/installer.nsh",
+      "installerIcon": "ui/brand.ico",
+      "uninstallerIcon": "ui/brand.ico",
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Dealer",
+      "runAfterFinish": false,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false
+    },
+    "extraFiles": [
+      {
+        "from": "Dealer-Keys.cmd",
+        "to": "Dealer-Keys.cmd"
+      },
+      {
+        "from": "scripts/start-key-service.ps1",
+        "to": "scripts/start-key-service.ps1"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "integrations/MediaCrawler",
+        "to": "collector/integrations/MediaCrawler",
+        "filter": [
+          "**/*",
+          "!.git/**",
+          "!.env*",
+          "!**/__pycache__/**",
+          "!data/**",
+          "!browser_data/**"
+        ]
+      },
+      {
+        "from": ".runtime/python/cpython-3.11.15-windows-x86_64-none",
+        "to": "collector/.runtime/python/cpython-3.11.15-windows-x86_64-none",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**"
+        ]
+      },
+      {
+        "from": ".runtime/site-packages",
+        "to": "collector/.runtime/site-packages",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**"
+        ]
+      },
+      {
+        "from": ".runtime/node",
+        "to": "collector/.runtime/node"
+      },
+      {
+        "from": "scripts/mediacrawler-worker.py",
+        "to": "collector/scripts/mediacrawler-worker.py"
+      },
+      {
+        "from": "integrations/luzcrawl-extension",
+        "to": "integrations/luzcrawl-extension"
+      },
+      {
+        "from": "src",
+        "to": "key-service/src",
+        "filter": [
+          "key-service-main.mjs",
+          "key-server.mjs",
+          "key-vault.mjs",
+          "managed-accounts.mjs",
+          "desktop-directory.mjs",
+          "ai.mjs",
+          "token-usage.mjs",
+          "key-code.mjs",
+          "access.mjs",
+          "policy.mjs",
+          "post-identity.mjs",
+          "runtime-output.mjs"
+        ]
+      },
+      {
+        "from": "ui",
+        "to": "key-service/ui",
+        "filter": [
+          "key-admin*",
+          "cockpit.css",
+          "access.js",
+          "dealer.css",
+          "workbench.css",
+          "brand.svg",
+          "brand.png",
+          "vendor/**/*",
+          "!vendor/three/**/*"
+        ]
+      },
+      {
+        "from": "config/config.json",
+        "to": "key-service/config/config.json"
+      },
+      {
+        "from": "config/key-service.json",
+        "to": "key-service/config/key-service.json"
+      }
+    ]
+  }
+}

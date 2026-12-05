@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {runElectronFixture} from './reader-electron.fixture-runner.mjs';
+const r=await runElectronFixture(new URL('./search-home.fixture.mjs',import.meta.url));
+console.log(JSON.stringify(r));
+assert.equal(r.ordinary.posts,1,'已出现普通搜索框时，延迟的装饰图片不会把搜索判为无入口');
+assert.equal(r.ordinary.submissions,1);assert.equal(r.ordinary.lastQuery,'印刷订单报价');
+assert.deepEqual(r.ordinary.quality,{observedPosts:1,observedMatched:1});
+assert.equal(r.gate.error,'verification_required');assert.equal(r.gate.submissions,0);
+assert.equal(r.absent.error,'search_form_unavailable');assert.equal(r.absent.submissions,0);
+assert.equal(r.cancel.error,'aborted');assert.equal(r.cancel.submissionsAfterCancel,0);
+assert.ok(['ordinary','gate','absent','cancel'].every(k=>r[k].homes===1),'一次搜索只打开一次首页');
+assert.equal(r['owner-ready'].status,'ready');
+assert.equal(r['owner-ready'].readiness,'document');
+assert.equal(r['owner-changed'].status,'changed');
+assert.equal(r['owner-gate'].status,'verification');
+assert.equal(r['owner-late-gate'].status,'verification');
+assert.equal(r['owner-missing'].status,'unverified');assert.equal(r['owner-missing'].reason,'search_owner_loading');
+assert.equal(r['owner-cancel'].status,'cancelled');
+assert.ok(Object.entries(r).filter(([key])=>key.startsWith('owner-')).every(([,row])=>
+ row.self===1&&row.peakReaders===1&&row.readersAfter===0&&row.otherRequests===0));

@@ -1,0 +1,1 @@
+LuzCrawl 3.7.0 desktop edition. Original page reader and extension icons from Luz-Crawl. The desktop uses its own isolated content-script transport; the upstream debugger bridge and external daemon are not loaded. See LICENSE and UPSTREAM-NOTICE.

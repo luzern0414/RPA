@@ -1,0 +1,20 @@
+// Isolated acceptance environment. No production data or external AI calls.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import http from 'node:http';
+import {startKeyServer} from '../src/key-server.mjs';
+import {AccessControl} from '../src/access.mjs';
+import {Store} from '../src/store.mjs';
+import {RpaService} from '../src/service.mjs';
+import {startServer} from '../src/server.mjs';
+const root=path.resolve('.'),dir=process.env.DEALER_REVIEW_DATA||await fs.mkdtemp(path.join(root,'.cache/key-ui-'));await fs.mkdir(dir,{recursive:true});
+const management=await startKeyServer({dir:path.join(dir,'management'),uiDir:path.join(root,'ui'),port:19978});
+const upstream=http.createServer(async(req,res)=>{let raw='';for await(const part of req)raw+=part;const body=JSON.parse(raw);res.setHeader('Content-Type','application/json');res.end(JSON.stringify({model:body.model,choices:[{message:{role:'assistant',content:'OK'},finish_reason:'stop'}]}));});await new Promise(r=>upstream.listen(19980,'127.0.0.1',r));
+const store=await Store.open(path.join(dir,'client')),config=JSON.parse(await fs.readFile('config/config.json','utf8'));config.keyManagementUrl=management.origin;
+const browser={closeAll:async()=>{},close:async()=>{},select:async()=>{}};
+const service=new RpaService(store,browser,config);service.acquisition.categories.schedule=()=>{};service.collector={status:()=>({available:false})};
+const access=await AccessControl.open(store.dir,{...management.vault,activate:async user=>{service.userId=user.id;service.credentialProvider=access.provider(user);},deactivate:async()=>{service.userId=null;},applyAI:async user=>{service.credentialProvider=access.provider(user);Object.assign(service.config.ai,{baseUrl:user.ai?.baseUrl||'',model:user.ai?.model||''});service.changed();}});
+const api=await startServer(service,path.join(root,'ui'),{port:0,access});
+const proxy=http.createServer((req,res)=>{const target=new URL(api.origin);const headers={...req.headers,host:target.host,origin:api.origin,cookie:'rpa_session='+api.token+'; '+(req.headers.cookie||'')};const q=http.request({hostname:target.hostname,port:target.port,path:req.url,method:req.method,headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res);});q.on('error',()=>{res.statusCode=502;res.end();});req.pipe(q);});await new Promise(r=>proxy.listen(19979,'127.0.0.1',r));
+await fs.writeFile(path.join(root,'.cache/key-ui-session.json'),JSON.stringify({dir,management:management.origin,client:'http://127.0.0.1:19979',upstream:'http://127.0.0.1:19980'}));
+console.log(JSON.stringify({dir,management:management.origin,client:'http://127.0.0.1:19979',upstream:'http://127.0.0.1:19980'}));

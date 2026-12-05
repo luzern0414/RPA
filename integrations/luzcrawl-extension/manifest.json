@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "LuzCrawl · 工作台内置版",
+  "version": "3.7.0",
+  "description": "从当前网页的隔离环境读取正文、标题、表格、链接和附件。",
+  "content_scripts": [{
+    "matches": ["https://*/*"],
+    "js": ["core.js", "capture.js"],
+    "run_at": "document_idle",
+    "all_frames": false
+  }],
+  "icons": {"16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"}
+}

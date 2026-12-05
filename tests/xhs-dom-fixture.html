@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>小红书 DOM 回归夹具</title><body>
+<ul><li><a href="/explore">首页</a></li><li><a href="/notification">通知</a></li><li><a href="/user/profile/self-account">我</a></li></ul>
+<div class="comments-container"><div class="parent-comment">
+  <div id="root-comment" class="comment-item"><div class="author-wrapper"><a class="name" href="/user/profile/root-user">王汪汪</a></div><div class="content"><span class="note-text">提问不专业，就不可能获得专业回答</span></div><button class="reply">回复</button></div>
+  <div class="reply-container"><div class="list-container">
+    <div id="direct-child" class="comment-item comment-item-sub"><div class="author-wrapper"><a class="name" href="/user/profile/child-user">读者</a></div><div class="content"><span class="note-text">需要补充具体背景</span></div><button class="reply">回复</button></div>
+    <div id="nested-child" class="comment-item comment-item-sub"><div class="author-wrapper"><a class="name" href="/user/profile/self-account">我的账号</a></div><div class="content">回复 <a href="/user/profile/child-user">读者</a> : <span class="note-text">先明确目标</span></div><button class="reply">回复</button></div>
+  </div></div>
+</div></div>
+<div class="engage-bar active"><div class="reply-content"><div class="reply"> 回复 王汪汪</div><div class="content">提问不专业，就不可能获得专业回答</div></div><div class="input-box"><p id="content-textarea" contenteditable="true" class="content-input"></p></div><button class="submit">发送</button></div>
+</body></html>

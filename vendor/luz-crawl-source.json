@@ -1,0 +1,9 @@
+{
+  "source": "D:/Codes/Luz-Crawl",
+  "version": "3.7.0",
+  "files": {
+    "lib/extract-page.mjs": "670611c30d5344e20870fa044e1eef68c5d0db214e62f8265a40a75fad7dff41",
+    "lib/browser-operations.mjs": "b0a28f71a3b5eb463d9766c9bc9061b1a38a90497f27a05ce4e523b717b09344"
+  },
+  "generatedSha256": "6f81439328888574010f02b97f2ed55d9cb3d9935ef520ce8785df947888d81e"
+}

@@ -1,0 +1,340 @@
+{
+  "schema": "luz-ui-contract/1",
+  "components": {
+    "library": "Vue 3 / Element Plus (existing vendored bundle)",
+    "tokens": "ui/workbench.css",
+    "overrides": [
+      "白色画布、16px控件、16px卡片圆角、彩色导航SVG、获客列表最大560px"
+    ]
+  },
+  "layout": {
+    "grid": "220px侧栏 + 自适应卡片工作区",
+    "spacing": "4/8/12/16/24px",
+    "alignment": "标签与字段对齐，操作和反馈分区",
+    "narrow_width": 390
+  },
+  "pages": [
+    {
+      "id": "acquisition",
+      "target": "#acquisition",
+      "data": true
+    },
+    {
+      "id": "creator",
+      "target": "#creator",
+      "data": true
+    },
+    {
+      "id": "browser",
+      "target": "#browser",
+      "data": true
+    },
+    {
+      "id": "phrases",
+      "target": "#phrases",
+      "data": true
+    },
+    {
+      "id": "records",
+      "target": "#records",
+      "data": true
+    },
+    {
+      "id": "accounts",
+      "target": "#accounts",
+      "data": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "search",
+      "page": "acquisition",
+      "control": "搜索作品",
+      "behaviors": []
+    },
+    {
+      "id": "sync",
+      "page": "creator",
+      "control": "同步笔记数据",
+      "behaviors": []
+    },
+    {
+      "id": "extension",
+      "page": "browser",
+      "control": "加载插件",
+      "behaviors": []
+    },
+    {
+      "id": "bind",
+      "page": "phrases",
+      "control": "保存风格绑定",
+      "behaviors": []
+    },
+    {
+      "id": "filter",
+      "page": "records",
+      "control": "筛选记录",
+      "behaviors": []
+    },
+    {
+      "id": "rename",
+      "page": "accounts",
+      "control": "保存账号",
+      "behaviors": []
+    }
+  ],
+  "cases": [
+    {
+      "id": "acquisition.narrow",
+      "feature_id": "acquisition",
+      "scenario": "narrow",
+      "setup": "390px视口",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "acquisition.long-content",
+      "feature_id": "acquisition",
+      "scenario": "long-content",
+      "setup": "长名称、长错误及100条记录",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "acquisition.loading",
+      "feature_id": "acquisition",
+      "scenario": "loading",
+      "setup": "API读取延迟",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "acquisition.empty",
+      "feature_id": "acquisition",
+      "scenario": "empty",
+      "setup": "列表无数据",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "acquisition.error",
+      "feature_id": "acquisition",
+      "scenario": "error",
+      "setup": "接口返回失败",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "creator.narrow",
+      "feature_id": "creator",
+      "scenario": "narrow",
+      "setup": "390px视口",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "creator.long-content",
+      "feature_id": "creator",
+      "scenario": "long-content",
+      "setup": "长名称、长错误及100条记录",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "creator.loading",
+      "feature_id": "creator",
+      "scenario": "loading",
+      "setup": "API读取延迟",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "creator.empty",
+      "feature_id": "creator",
+      "scenario": "empty",
+      "setup": "列表无数据",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "creator.error",
+      "feature_id": "creator",
+      "scenario": "error",
+      "setup": "接口返回失败",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "browser.narrow",
+      "feature_id": "browser",
+      "scenario": "narrow",
+      "setup": "390px视口",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "browser.long-content",
+      "feature_id": "browser",
+      "scenario": "long-content",
+      "setup": "长名称、长错误及100条记录",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "browser.loading",
+      "feature_id": "browser",
+      "scenario": "loading",
+      "setup": "API读取延迟",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "browser.empty",
+      "feature_id": "browser",
+      "scenario": "empty",
+      "setup": "列表无数据",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "browser.error",
+      "feature_id": "browser",
+      "scenario": "error",
+      "setup": "接口返回失败",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "phrases.narrow",
+      "feature_id": "phrases",
+      "scenario": "narrow",
+      "setup": "390px视口",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "phrases.long-content",
+      "feature_id": "phrases",
+      "scenario": "long-content",
+      "setup": "长名称、长错误及100条记录",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "phrases.loading",
+      "feature_id": "phrases",
+      "scenario": "loading",
+      "setup": "API读取延迟",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "phrases.empty",
+      "feature_id": "phrases",
+      "scenario": "empty",
+      "setup": "列表无数据",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "phrases.error",
+      "feature_id": "phrases",
+      "scenario": "error",
+      "setup": "接口返回失败",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "records.narrow",
+      "feature_id": "records",
+      "scenario": "narrow",
+      "setup": "390px视口",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "records.long-content",
+      "feature_id": "records",
+      "scenario": "long-content",
+      "setup": "长名称、长错误及100条记录",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "records.loading",
+      "feature_id": "records",
+      "scenario": "loading",
+      "setup": "API读取延迟",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "records.empty",
+      "feature_id": "records",
+      "scenario": "empty",
+      "setup": "列表无数据",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "records.error",
+      "feature_id": "records",
+      "scenario": "error",
+      "setup": "接口返回失败",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "accounts.narrow",
+      "feature_id": "accounts",
+      "scenario": "narrow",
+      "setup": "390px视口",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "accounts.long-content",
+      "feature_id": "accounts",
+      "scenario": "long-content",
+      "setup": "长名称、长错误及100条记录",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "accounts.loading",
+      "feature_id": "accounts",
+      "scenario": "loading",
+      "setup": "API读取延迟",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "accounts.empty",
+      "feature_id": "accounts",
+      "scenario": "empty",
+      "setup": "列表无数据",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "accounts.error",
+      "feature_id": "accounts",
+      "scenario": "error",
+      "setup": "接口返回失败",
+      "expected": "所属页面保持可读和可操作；宽表仅局部滚动，数据来源和范围一致"
+    },
+    {
+      "id": "search.result",
+      "feature_id": "search",
+      "scenario": "result",
+      "setup": "在隔离测试数据中使用实际入口",
+      "expected": "回读相同对象，结果和状态真实保存；外部发送只在测试页面模拟"
+    },
+    {
+      "id": "sync.result",
+      "feature_id": "sync",
+      "scenario": "result",
+      "setup": "在隔离测试数据中使用实际入口",
+      "expected": "回读相同对象，结果和状态真实保存；外部发送只在测试页面模拟"
+    },
+    {
+      "id": "extension.result",
+      "feature_id": "extension",
+      "scenario": "result",
+      "setup": "在隔离测试数据中使用实际入口",
+      "expected": "回读相同对象，结果和状态真实保存；外部发送只在测试页面模拟"
+    },
+    {
+      "id": "bind.result",
+      "feature_id": "bind",
+      "scenario": "result",
+      "setup": "在隔离测试数据中使用实际入口",
+      "expected": "回读相同对象，结果和状态真实保存；外部发送只在测试页面模拟"
+    },
+    {
+      "id": "filter.result",
+      "feature_id": "filter",
+      "scenario": "result",
+      "setup": "在隔离测试数据中使用实际入口",
+      "expected": "回读相同对象，结果和状态真实保存；外部发送只在测试页面模拟"
+    },
+    {
+      "id": "rename.result",
+      "feature_id": "rename",
+      "scenario": "result",
+      "setup": "在隔离测试数据中使用实际入口",
+      "expected": "回读相同对象，结果和状态真实保存；外部发送只在测试页面模拟"
+    }
+  ]
+}

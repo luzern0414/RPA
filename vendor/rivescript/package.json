@@ -1,0 +1,8 @@
+{
+  "name": "rivescript",
+  "version": "2.2.1",
+  "private": true,
+  "type": "commonjs",
+  "license": "MIT",
+  "main": "index.cjs"
+}
